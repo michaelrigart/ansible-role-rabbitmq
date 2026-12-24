@@ -119,9 +119,8 @@ each of these variables, and nothing is what still happens.
 `rabbitmq_service_conf` (default null) is a list of lines for the `[Service]` section, for example
 `LimitNOFILE=100000`. The role writes them to
 `/etc/systemd/system/rabbitmq-server.service.d/ansible.conf`, not to `override.conf`, because
-`systemctl edit` owns that name. A change restarts the broker. Both the restart handler and the
-service task reload systemd's units first, so a change made while the broker is stopped counts at
-the next start.
+`systemctl edit` owns that name. A change restarts the broker. The restart handler reloads systemd's
+units first, also when the broker stays stopped, so a change made then counts at the next start.
 
 ### 4. Configuration
 
@@ -138,7 +137,8 @@ start.
 ### 5. A stopped broker
 
 `rabbitmq_service_state: stopped` is documented but does not hold today: the restart handler starts
-the broker again at the end of the play. The handler is skipped when the state is `stopped`.
+the broker again at the end of the play. With `stopped` the handler only reloads systemd's units,
+and installing the package does not start the broker.
 
 ### 6. Current syntax
 
@@ -171,12 +171,14 @@ The controller runs inside the target container, so the same commands work on he
 |---|---|---|
 | Each removed variable set | the run fails, names the replacement, installs nothing | CI |
 | Each removed variable null | the run passes the check | CI |
-| All settings, first run | `verify.yml` passes | CI |
+| All settings, first run | `verify.yml` passes; a playbook's own `rabbitmq_restart` handler ran | CI |
 | The same, second run | `changed=0` | CI |
 | New plugin on the running broker | its port answers in the same play, before the restart | CI |
 | `stopped`, run twice | the service is inactive; the second run is `changed=0` | CI |
-| Still `stopped`, new plugin, new open-files limit | inactive, and the plugin is enabled | CI |
+| Empty package and plugin lists; check mode | `changed=0` | CI |
+| Still `stopped`, new plugin, new open-files limit | inactive, the plugin is enabled, systemd has the limit | CI |
 | `started` again, same settings | the broker has the new plugin and the new limit | CI |
+| New server, `stopped` | the broker never ran | CI |
 | Any run above | the output holds no `DEPRECATION WARNING` | CI |
 | Each opt-in example | `verify.yml` passes and the version is 4.4 | opt-in workflow |
 

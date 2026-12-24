@@ -231,3 +231,14 @@ delete `templates/default-rabbitmq-server.j2`.
 2. On it: `cases.sh` on both systems, lint and syntax check; the final whole-branch review; Codex's
    pre-merge review. A fix restarts this step.
 3. Push `feat/modernize` by name, open the PR, wait for both workflows on that head.
+
+## Changed after the final reviews
+
+- The role's tasks notify the topic `rabbitmq_restart`, not the handler's name, so that a playbook's
+  own handlers on that topic still run.
+- With `stopped` the handler reloads systemd's units instead of being skipped. The service task no
+  longer reloads them.
+- `apt` gets `policy_rc_d: 101` with `stopped`, and is skipped for an empty package list.
+- The test images drop Docker's `policy-rc.d`, so an installation starts the broker as on a real
+  server. Case 11 purges RabbitMQ and installs it again with `stopped`.
+- `tests/lint.sh` holds the syntax check and lint for CI (decision 1 of the spec).

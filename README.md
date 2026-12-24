@@ -25,10 +25,10 @@ Role Variables
 | `rabbitmq_service_conf` | null | lines for the `[Service]` section of the systemd unit |
 | `rabbitmq_env_conf` | null | lines for `/etc/rabbitmq/rabbitmq-env.conf` |
 | `rabbitmq_conf` | null | nested list of settings for `/etc/rabbitmq/rabbitmq.config` |
-| `rabbitmq_enable_plugins` | null | plugins to enable; every other plugin is disabled |
-| `rabbitmq_disable_plugins` | null | plugins to disable |
+| `rabbitmq_enable_plugins` | null | plugins to enable; every plugin not in the list is disabled |
+| `rabbitmq_disable_plugins` | null | plugins to disable; use it only without an enable list |
 
-A variable that is null leaves its file or its plugins alone.
+A variable that is null leaves its file or its plugins alone, and so does an empty plugin list.
 
 `rabbitmq_conf` is converted to RabbitMQ's Erlang configuration format. RabbitMQ calls that format
 deprecated, but still reads it.
@@ -54,7 +54,8 @@ Example Playbook
           - rabbitmq_management
 ```
 
-A playbook can restart the broker with `notify: rabbitmq_restart`.
+A playbook can restart the broker with `notify: rabbitmq_restart`. Its own handlers that listen on
+`rabbitmq_restart` run when the role changes something.
 
 RabbitMQ 4.4
 ------------
@@ -68,8 +69,11 @@ To install RabbitMQ 4.4 from the RabbitMQ team instead, use the variables in
 
 - Choose before you install. Moving a server from 3.12 to 4.4 later goes through 3.13 and 4.2.
 - The Ubuntu example needs an Intel or AMD server: the Erlang repository has no ARM packages.
-- The version in `rabbitmq_packages` binds the role only. `apt upgrade` can still move the server to
-  a later series, unless you hold the package.
+- With `rabbitmq-server=4.4.*`, a later run of the role installs a newer 4.4 release and restarts
+  the broker. Give an exact version to decide on upgrades yourself.
+- The version in `rabbitmq_packages` binds the role only: `apt upgrade` can still move the server to
+  a later series. An apt preferences file that pins `rabbitmq-server` to `version 4.4.*` prevents
+  that. `apt-mark hold` does too, but then the role fails when a newer 4.4 release appears.
 
 Upgrading from the previous version of the role
 -----------------------------------------------
