@@ -218,11 +218,11 @@ The README gets this list:
 
 1. **A deprecation warning that is not the role's.** ansible 14.2.0 installs the newest
    `cryptography`. Since version 51 (2 December 2026) that library prints "DSA is deprecated" each
-   time Ansible starts, with any role or none, so done-when 2 cannot hold to the letter.
-   - Options: pin an older `cryptography`, a dependency the mandate does not name; drop the check for
-     warnings; filter this one message.
-   - Taken: the syntax check and the test runs filter this one message and fail on any other output
-     that contains "deprecat". `ansible-lint` resets Python's filters, so its log still shows the
-     line. There the exit code of `--strict` decides, and it fails on deprecated syntax in the role.
-   - To reverse: remove the `PYTHONWARNINGS` lines from `tests/cases.sh` and the workflow, and pin
-     `cryptography` below 51 in `tests/requirements.txt`.
+   time Ansible starts, with any role or none.
+   - Options: pin an older `cryptography`, a dependency the mandate does not name; drop the check
+     for warnings; filter this one message.
+   - Taken: `tests/lint.sh` (syntax check and `ansible-lint --strict`, for CI and by hand) and
+     `tests/cases.sh` leave that one message out and fail on any other output that contains
+     "deprecat". The exit codes of the tools still count.
+   - To reverse: remove the "DSA is deprecated" exception from both scripts, and pin `cryptography`
+     below 51 in `tests/requirements.txt` and in the `pip install` line of `tests/Dockerfile`.
