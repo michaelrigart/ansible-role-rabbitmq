@@ -2,7 +2,9 @@
 
 **Status:** In progress
 
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24, in the line's own pane: "I follow your recommendations", to the
+spec as presented at `46b4149`, after Codex's spec review `xr-1798127400-79bc148e` approved it in
+round 3.
 
 **Size:** about 290 lines of non-test code, added plus deleted: `tasks/` 110, `defaults/`, `meta/`
 and `handlers/` 55, `templates/` 25, the two workflows 80, `tests/requirements.txt` and small files
