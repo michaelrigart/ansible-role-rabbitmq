@@ -5,6 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANSIBLE_DEPRECATION_WARNINGS=true ANSIBLE_NOCOLOR=true
 
+# Booting clears /tmp. systemctl can only wait for the boot once systemd answers.
+for _ in {1..60}; do
+  state=$(systemctl is-system-running --wait 2>/dev/null || true)
+  if [[ $state == running || $state == degraded ]]; then break; fi
+  sleep 1
+done
+
 opt_in=${1:-}
 output=$(mktemp)
 name=''

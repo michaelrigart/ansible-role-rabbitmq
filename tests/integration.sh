@@ -11,5 +11,4 @@ cd "$(dirname "$0")/.."
 docker build --build-arg "BASE=$base" --tag "$image" tests
 trap 'docker rm --force "$container" >/dev/null' EXIT
 docker run --detach --privileged --name "$container" --volume "$PWD:/role:ro" "$image" >/dev/null
-docker exec "$container" systemctl is-system-running --wait || true
 docker exec "$container" bash /role/tests/cases.sh "$opt_in"
