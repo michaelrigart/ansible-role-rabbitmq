@@ -33,8 +33,8 @@ Actions.
 ## Review focus
 
 1. `rabbitmq_enable_plugins: []`: does nothing, like null. The old role passed an empty name to the
-   module, which disables every plugin and then fails. (Task 1, cases 5 and 7.) An empty disable list
-   needs no case: the module does nothing with an empty name there.
+   module, which disables every plugin. (Task 1, cases 5 and 7.) An empty disable list needs no
+   case: the module does nothing with an empty name there.
 2. `--tags configuration` alone, with a changed service setting: the broker restarts with the new
    setting although the service task did not run. (Task 1, case 4)
 3. `--check` on a configured server: passes and reports no change. (Task 1, case 5)
@@ -137,8 +137,7 @@ delete `templates/default-rabbitmq-server.j2`.
 - [ ] **Step 5: `tasks/configuration.yml`**: the drop-in directory and
   `/etc/systemd/system/rabbitmq-server.service.d/ansible.conf` when `rabbitmq_service_conf` is not
   null; the env and config files as before, with mode `"0644"`; then the plugins, as a block that
-  runs when either plugin list is non-empty: `rabbitmq-diagnostics -q check_running` (never changed,
-  never failed, also in check mode), then enable and disable, each only when its own list is
+  runs when either plugin list is non-empty: `rabbitmq-diagnostics -q check_running` (never changed, never failed), then enable and disable, each only when its own list is
   non-empty, with `broker_state` `online` when the return code is 0, else `offline`. Every file and
   plugin change notifies the restart.
 - [ ] **Step 6: templates**: `item.items()` in the macro; `service.conf.j2` is `[Service]` and one
@@ -151,13 +150,14 @@ delete `templates/default-rabbitmq-server.j2`.
   - case 2: `iteritems` back; `broker_state` always `online`;
   - case 3: `changed_when: false` removed from the `check_running` task;
   - case 4: the handler's `daemon_reload` removed;
-  - case 5: `check_mode: false` removed from the `check_running` task;
+  - case 5: the conditions of the plugin block and the enable task widened to "not null";
   - case 6: `broker_state` always `offline`; the handler's `listen` removed;
   - case 7: the enable task's own condition removed; the disable task removed;
+  - case 8: the service task's `state` fixed to `started`;
   - case 9: the handler's `when` removed;
-  - case 10: the service task's `daemon_reload` removed. This needs the stopped unit to stay loaded in
-    systemd. It does while it is enabled, because the active `multi-user.target` wants it. If this
-    revert passes, case 10 needs another check.
+  - case 10: the service task's `daemon_reload` removed. This needs the stopped unit to stay loaded
+    in systemd. It does while it is enabled, because the active `multi-user.target` wants it. If
+    this revert passes, case 10 needs another check.
 - [ ] **Step 9: commit** `Make the role work on current Ansible, Ubuntu 24.04 and Debian 13`.
 
 ### Task 3: Metadata, lint and CI
