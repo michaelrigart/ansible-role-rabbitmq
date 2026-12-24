@@ -31,8 +31,8 @@ changes by one word). Tests add about 130 lines. One increment.
      neither they nor the runs of done-when 1 print a deprecation warning.
   3. A GitHub Actions workflow runs 1 and 2 on every PR, and it is green on this one.
   4. A play that sets `rabbitmq_ppa_repo`, `rabbitmq_ppa_key`, `rabbitmq_ppa_key_id` or
-     `rabbitmq_default_conf` stops before it changes anything, with a message that names the
-     replacement.
+     `rabbitmq_default_conf` to anything but null stops before it changes anything, with a message
+     that names the replacement.
   5. The opt-in examples install RabbitMQ 4.4 on both systems and pass the checks of 1, in a second
      workflow that is green on this PR.
 - **May touch.** This repository, on `feat/modernize`; this line's queue note; throwaway Docker
@@ -42,7 +42,10 @@ changes by one word). Tests add about 130 lines. One increment.
 - **Increments.** One.
 - **Dependencies.** Each was looked up at its registry, is the intended project and is over seven
   days old. The role itself needs the `community.rabbitmq` collection, 1.7.0 in ansible 14.2.0
-  (https://galaxy.ansible.com/ui/repo/published/community/rabbitmq/). CI and tests only:
+  (https://galaxy.ansible.com/ui/repo/published/community/rabbitmq/). With the opt-in only, it also
+  installs the distribution's `python3-debian` on the server: 0.1.49ubuntu2 on Ubuntu 24.04
+  (https://packages.ubuntu.com/noble/python3-debian), 1.0.1 on Debian 13
+  (https://packages.debian.org/trixie/python3-debian). CI and tests only:
   - `ansible` 14.2.0, https://pypi.org/project/ansible/ (15.1.0 exists; 14.2 is the goal's version)
   - `ansible-lint` 26.11.1, https://pypi.org/project/ansible-lint/
   - `actions/checkout` v7.0.1, https://github.com/actions/checkout
@@ -66,10 +69,12 @@ Recon on 2026-12-24 found, by running the role's parts in Ubuntu 24.04 and Debia
 - The config template crashes (`iteritems` does not exist in Python 3). A syntax check does not
   catch this. With `.items()` its output starts RabbitMQ 3.12.1, 4.0.5 and 4.4.1 with the right
   settings.
-- `http://www.rabbitmq.com/debian` returns 404. `apt_key` cannot work, since both systems lack
-  `apt-key`; `apt_key` and `apt_repository` are deprecated and go away in ansible-core 2.25.
+- `http://www.rabbitmq.com/debian` returns 404. Debian 13 has no `apt-key`, which `apt_key` needs.
+  `apt_key` and `apt_repository` are deprecated and go away in ansible-core 2.25.
 - Only the init script reads `/etc/default/rabbitmq-server`. Under systemd nothing does, so
   `rabbitmq_default_conf` has no effect.
+- Enabling a plugin fails when the broker is stopped, or when the play has just written a new node
+  name while the broker still runs under the old one. The role uses the module's online mode.
 - `tests/test.yml` names the role `../../ansible-role-rabbitmq`, which from a worktree is the main
   checkout.
 
@@ -89,9 +94,12 @@ task refreshes the apt cache whatever its age; otherwise the one-hour cache time
 Two example files show the opt-in for RabbitMQ 4.4, `tests/opt-in-ubuntu.yml` and
 `tests/opt-in-debian.yml`; the README links to them, so the tested text is the documented text. Both
 use the server repository. Ubuntu also needs the Erlang repository, because its own Erlang 25 is too
-old for 4.x. No version pin is needed: the 4.4.1 package itself refuses Erlang 30 and later. The
+old for 4.x. The examples also set `rabbitmq_packages` to `rabbitmq-server=4.4.*`, so a new server
+does not get a later series. Erlang needs no pin: the 4.4.1 package refuses Erlang 30 and later. The
 README also states:
 
+- the version in `rabbitmq_packages` binds the role only; `apt upgrade` can still move to a new
+  series, unless the administrator holds the package;
 - the Erlang repository is Intel/AMD only, so the Ubuntu example does not work on ARM;
 - upstream community support has ended for 3.12 and 4.0, so fixes come from Ubuntu and Debian;
 - moving a server from 3.12 to 4.4 later goes through 3.13 and 4.2, so choose before installing.
@@ -100,29 +108,32 @@ README also states:
 
 `rabbitmq_ppa_repo`, `rabbitmq_ppa_key`, `rabbitmq_ppa_key_id` and `rabbitmq_default_conf` leave
 `defaults/`. The role's first task, tagged `always`, fails when one of them is set to anything but
-null, and names the replacement. Null passes: that is how a playbook turned the old repository off,
-and it means the same thing now.
+null, and names the replacement. Null passes, because in the old role null meant "do nothing" for
+each of these variables, and nothing is what still happens.
 
 ### 3. Service settings
 
 `rabbitmq_service_conf` (default null) is a list of lines for the `[Service]` section, for example
 `LimitNOFILE=100000`. The role writes them to
-`/etc/systemd/system/rabbitmq-server.service.d/ansible.conf` and restarts the broker after a daemon
-reload. The file is not called `override.conf`, because `systemctl edit` owns that name.
+`/etc/systemd/system/rabbitmq-server.service.d/ansible.conf`, not to `override.conf`, because
+`systemctl edit` owns that name. A change restarts the broker. Both the restart handler and the
+service task reload systemd's units first, so a change made while the broker is stopped counts at
+the next start.
 
 ### 4. Configuration
 
 `rabbitmq_conf`, `rabbitmq_env_conf` and the two plugin lists keep their names, shapes and files.
 `rabbitmq_conf` still becomes `/etc/rabbitmq/rabbitmq.config`. RabbitMQ calls that format
-deprecated, but 4.4 reads it, and it takes precedence over `rabbitmq.conf`. The plugin tasks use
-`community.rabbitmq.rabbitmq_plugin`.
+deprecated, but 4.4 reads it, and it takes precedence over `rabbitmq.conf`.
+
+The plugin tasks use `community.rabbitmq.rabbitmq_plugin` with `broker_state: offline`, always. That
+mode works whether the broker runs, is stopped or is about to change its node name, and the restart
+that already follows a plugin change makes it take effect.
 
 ### 5. A stopped broker
 
 `rabbitmq_service_state: stopped` is documented but does not hold today: the restart handler starts
-the broker again at the end of the play, and the plugin tasks fail on the next run because they need
-a running broker. The handler is skipped, and the plugin tasks use `broker_state: offline`, when the
-state is `stopped`.
+the broker again at the end of the play. The handler is skipped when the state is `stopped`.
 
 ### 6. Current syntax
 
@@ -154,9 +165,12 @@ The controller runs inside the target container, so the same commands work on he
 | Case | Passes when | Where |
 |---|---|---|
 | Each removed variable set | the run fails, names the replacement, installs nothing | CI |
+| Each removed variable null | the run passes the check | CI |
 | All settings, first run | `verify.yml` passes | CI |
 | The same, second run | `changed=0` | CI |
-| `stopped`, one setting changed | the service is inactive; a second run is `changed=0` | CI |
+| `stopped`, run twice | the service is inactive; the second run is `changed=0` | CI |
+| Still `stopped`, new plugin, new open-files limit | the run passes, the service is inactive | CI |
+| `started` again, same settings | the broker has the new plugin and the new limit | CI |
 | Any run above | the output holds no `DEPRECATION WARNING` | CI |
 | Each opt-in example | `verify.yml` passes and the version is 4.4 | opt-in workflow |
 
@@ -167,11 +181,12 @@ Each case must fail when the change it covers is reverted; I check that once per
 The README gets this list:
 
 1. RabbitMQ comes from the distribution instead of rabbitmq.com. On Ubuntu that is 3.12.
-2. The four removed variables stop the run. `rabbitmq_repositories` and `rabbitmq_service_conf`
-   replace them.
+2. The four removed variables stop the run, unless they are null. `rabbitmq_repositories` and
+   `rabbitmq_service_conf` replace them.
 3. Only Ubuntu 24.04 and Debian 13 are supported, from ansible-core 2.21, with the
    `community.rabbitmq` collection.
-4. `rabbitmq_service_state: stopped` now leaves the broker stopped.
+4. `rabbitmq_service_state: stopped` now leaves the broker stopped, and plugin changes always take
+   effect with the restart at the end of the play.
 5. A server that ran the old role still has
    `/etc/apt/sources.list.d/www_rabbitmq_com_debian.list`, which breaks `apt update`. Delete it by
    hand; the role does not.
@@ -184,8 +199,7 @@ The README gets this list:
 - Moving `rabbitmq_conf` to `rabbitmq.conf` or `advanced.config`: no current version forces it.
 - Molecule: another dependency for what one short script does.
 - The opt-in case on every PR: each one would then depend on RabbitMQ's servers.
-- The opt-in case on hercules: under emulation Erlang 29 and the `rabbitmqctl` of 4.4 do not start
-  without a special flag, so a pass or a failure there says little about a real server.
+- The opt-in case on hercules: emulation breaks Erlang 29, so a result there proves little.
 
 ## Risks
 
@@ -194,4 +208,3 @@ The README gets this list:
 - **The opt-in on Ubuntu is proven only once the PR's workflow runs.** On hercules the packages
   install and the 4.4.1 broker reads the role's config, but only with Erlang's flag for emulated
   processors. The combination is the one RabbitMQ documents for Ubuntu 24.04.
-- **CI pins age.** A new ansible release does not reach CI until someone raises the pin.
