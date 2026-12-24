@@ -63,12 +63,17 @@ if [[ -z $opt_in ]]; then
   refuses rabbitmq_ppa_key x rabbitmq_repositories
   refuses rabbitmq_ppa_key_id x rabbitmq_repositories
   refuses rabbitmq_default_conf x rabbitmq_service_conf
+else
+  begin '1: the repositories are there without their index, as after a failed run'
+  # Without python3-apt, Ansible would install it first and refresh the index.
+  { apt-get update && apt-get install -y python3-apt; } >"$output" 2>&1 ||
+    fail 'python3-apt was not installed'
+  apply "${settings[@]}" --tags package -e '{"rabbitmq_packages": []}'
 fi
 
 begin '2: every setting reaches the broker'
 apply "${settings[@]}"
-grep -q "HANDLER.*Follow the role's restart" "$output" ||
-  fail "the playbook's own handler did not run"
+[[ -e /run/rabbitmq_restart_heard ]] || fail "the playbook's own handler did not run"
 verify
 if [[ -n $opt_in ]]; then
   version=$(rabbitmqctl version 2>/dev/null | tail -n 1)
@@ -107,18 +112,18 @@ inactive
 unchanged -e rabbitmq_service_state=stopped
 inactive
 
-changes='{"rabbitmq_enable_plugins": ["rabbitmq_management", "rabbitmq_stomp"],
-  "rabbitmq_service_conf": ["LimitNOFILE=80000"]}'
+plugins='{"rabbitmq_enable_plugins": ["rabbitmq_management", "rabbitmq_stomp"]}'
 
-begin '9: a stopped broker takes changes without starting'
-apply --tags configuration -e rabbitmq_service_state=stopped -e "$changes"
+begin '9: a stopped broker takes changes, even ones that block its start'
+apply --tags configuration -e rabbitmq_service_state=stopped -e "$plugins" \
+  -e '{"rabbitmq_service_conf": ["ExecStartPre=/bin/false"]}'
 inactive
 [[ $(systemctl show --property NeedDaemonReload --value rabbitmq-server) == no ]] ||
   fail 'systemd still has the old service settings'
 [[ $(enabled_plugins) == *rabbitmq_stomp* ]] || fail 'rabbitmq_stomp is not enabled'
 
-begin '10: the changes apply at the next start'
-apply -e "$changes"
+begin '10: a stopped broker starts with the settings of the same run'
+apply -e "$plugins" -e '{"rabbitmq_service_conf": ["LimitNOFILE=80000"]}'
 verify -e '{"expected_nofile": 80000, "expected_ports": [5673, 15672, 61613]}'
 
 begin '11: a new server with a stopped broker never starts it'

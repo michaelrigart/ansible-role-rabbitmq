@@ -24,6 +24,8 @@
       when: plugin_port is defined
   handlers:
     - name: Follow the role's restart
-      ansible.builtin.debug:
-        msg: The role notified rabbitmq_restart
+      ansible.builtin.file:
+        path: /run/rabbitmq_restart_heard
+        state: touch
+        mode: "0644"
       listen: rabbitmq_restart
