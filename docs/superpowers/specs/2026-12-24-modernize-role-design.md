@@ -42,10 +42,11 @@ changes by one word). Tests add about 130 lines. One increment.
 - **Increments.** One.
 - **Dependencies.** Each was looked up at its registry, is the intended project and is over seven
   days old. The role itself needs the `community.rabbitmq` collection, 1.7.0 in ansible 14.2.0
-  (https://galaxy.ansible.com/ui/repo/published/community/rabbitmq/). With the opt-in only, it also
-  installs the distribution's `python3-debian` on the server: 0.1.49ubuntu2 on Ubuntu 24.04
-  (https://packages.ubuntu.com/noble/python3-debian), 1.0.1 on Debian 13
-  (https://packages.debian.org/trixie/python3-debian). CI and tests only:
+  (https://galaxy.ansible.com/ui/repo/published/community/rabbitmq/). Ansible's own apt modules add
+  two distribution packages to a server that lacks them: `python3-apt` (Ubuntu 2.7.7ubuntu5.3,
+  Debian 3.0.0) and, with the opt-in only, `python3-debian` (Ubuntu 0.1.49ubuntu2, Debian 1.0.1);
+  both are listed at https://packages.ubuntu.com/noble/ and https://packages.debian.org/trixie/.
+  CI and tests only:
   - `ansible` 14.2.0, https://pypi.org/project/ansible/ (15.1.0 exists; 14.2 is the goal's version)
   - `ansible-lint` 26.11.1, https://pypi.org/project/ansible-lint/
   - `actions/checkout` v7.0.1, https://github.com/actions/checkout
@@ -126,9 +127,11 @@ the next start.
 `rabbitmq_conf` still becomes `/etc/rabbitmq/rabbitmq.config`. RabbitMQ calls that format
 deprecated, but 4.4 reads it, and it takes precedence over `rabbitmq.conf`.
 
-The plugin tasks use `community.rabbitmq.rabbitmq_plugin` with `broker_state: offline`, always. That
-mode works whether the broker runs, is stopped or is about to change its node name, and the restart
-that already follows a plugin change makes it take effect.
+The plugin tasks use `community.rabbitmq.rabbitmq_plugin`. When a plugin list is set, the role first
+runs `rabbitmq-diagnostics check_running`, which never counts as a change or a failure. If the
+broker answers under its configured name, plugins change online and work at once, as today: a play
+may use the management API in its next task. Otherwise they change offline and work after the next
+start.
 
 ### 5. A stopped broker
 
@@ -168,8 +171,9 @@ The controller runs inside the target container, so the same commands work on he
 | Each removed variable null | the run passes the check | CI |
 | All settings, first run | `verify.yml` passes | CI |
 | The same, second run | `changed=0` | CI |
+| New plugin on the running broker | its port answers in the same play, before the restart | CI |
 | `stopped`, run twice | the service is inactive; the second run is `changed=0` | CI |
-| Still `stopped`, new plugin, new open-files limit | the run passes, the service is inactive | CI |
+| Still `stopped`, new plugin, new open-files limit | inactive, and the plugin is enabled | CI |
 | `started` again, same settings | the broker has the new plugin and the new limit | CI |
 | Any run above | the output holds no `DEPRECATION WARNING` | CI |
 | Each opt-in example | `verify.yml` passes and the version is 4.4 | opt-in workflow |
@@ -185,8 +189,7 @@ The README gets this list:
    `rabbitmq_service_conf` replace them.
 3. Only Ubuntu 24.04 and Debian 13 are supported, from ansible-core 2.21, with the
    `community.rabbitmq` collection.
-4. `rabbitmq_service_state: stopped` now leaves the broker stopped, and plugin changes always take
-   effect with the restart at the end of the play.
+4. `rabbitmq_service_state: stopped` now leaves the broker stopped.
 5. A server that ran the old role still has
    `/etc/apt/sources.list.d/www_rabbitmq_com_debian.list`, which breaks `apt update`. Delete it by
    hand; the role does not.
