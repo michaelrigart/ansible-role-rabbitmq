@@ -22,9 +22,8 @@
         port: "{{ plugin_port }}"
         timeout: 20
       when: plugin_port is defined
-
-    - name: Notify the role's handler from a playbook
+  handlers:
+    - name: Follow the role's restart
       ansible.builtin.debug:
-        msg: Notify rabbitmq_restart
-      changed_when: notify_restart is defined
-      notify: rabbitmq_restart
+        msg: The role notified rabbitmq_restart
+      listen: rabbitmq_restart

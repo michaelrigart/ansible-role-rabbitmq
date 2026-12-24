@@ -34,5 +34,4 @@
     name: rabbitmq-server
     state: "{{ rabbitmq_service_state }}"
     enabled: "{{ rabbitmq_service_enabled }}"
-    daemon_reload: true
   tags: service

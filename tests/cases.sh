@@ -67,6 +67,8 @@ fi
 
 begin '2: every setting reaches the broker'
 apply "${settings[@]}"
+grep -q "HANDLER.*Follow the role's restart" "$output" ||
+  fail "the playbook's own handler did not run"
 verify
 if [[ -n $opt_in ]]; then
   version=$(rabbitmqctl version 2>/dev/null | tail -n 1)
@@ -83,13 +85,17 @@ apply --tags configuration -e '{"rabbitmq_service_conf": ["LimitNOFILE=75000"]}'
 verify -e '{"expected_nofile": 75000}'
 apply
 
-begin '5: empty plugin lists and check mode change nothing'
+begin '5: empty lists and check mode change nothing'
 unchanged -e '{"rabbitmq_enable_plugins": [], "rabbitmq_disable_plugins": []}'
 unchanged --check
+# With an old package index, apt reports a change when it gets no packages.
+touch -d '2 hours ago' /var/lib/apt/lists
+unchanged --check -e '{"rabbitmq_packages": []}'
+touch /var/lib/apt/lists
 
 begin '6: a new plugin works at once on a running broker'
 apply -e '{"rabbitmq_enable_plugins": ["rabbitmq_management", "rabbitmq_prometheus"],
-  "plugin_port": 15692, "notify_restart": true}'
+  "plugin_port": 15692}'
 
 begin '7: the disable list works without an enable list'
 apply -e '{"rabbitmq_enable_plugins": [], "rabbitmq_disable_plugins": ["rabbitmq_prometheus"]}'
@@ -105,10 +111,21 @@ changes='{"rabbitmq_enable_plugins": ["rabbitmq_management", "rabbitmq_stomp"],
   "rabbitmq_service_conf": ["LimitNOFILE=80000"]}'
 
 begin '9: a stopped broker takes changes without starting'
-apply -e rabbitmq_service_state=stopped -e "$changes"
+apply --tags configuration -e rabbitmq_service_state=stopped -e "$changes"
 inactive
+[[ $(systemctl show --property NeedDaemonReload --value rabbitmq-server) == no ]] ||
+  fail 'systemd still has the old service settings'
 [[ $(enabled_plugins) == *rabbitmq_stomp* ]] || fail 'rabbitmq_stomp is not enabled'
 
 begin '10: the changes apply at the next start'
 apply -e "$changes"
 verify -e '{"expected_nofile": 80000, "expected_ports": [5673, 15672, 61613]}'
+
+begin '11: a new server with a stopped broker never starts it'
+{ systemctl stop rabbitmq-server && apt-get purge -y rabbitmq-server; } >"$output" 2>&1 ||
+  fail 'RabbitMQ was not removed'
+rm -rf /var/lib/rabbitmq
+apply -e rabbitmq_service_state=stopped
+inactive
+[[ -z $(systemctl show --property ExecMainStartTimestamp --value rabbitmq-server) ]] ||
+  fail 'the broker has run'

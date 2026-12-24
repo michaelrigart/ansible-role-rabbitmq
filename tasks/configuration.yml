@@ -16,7 +16,7 @@
     group: root
     mode: "0644"
   when: rabbitmq_service_conf is not none
-  notify: Restart RabbitMQ
+  notify: rabbitmq_restart
 
 - name: Write rabbitmq-env.conf
   ansible.builtin.template:
@@ -26,7 +26,7 @@
     group: root
     mode: "0644"
   when: rabbitmq_env_conf is not none
-  notify: Restart RabbitMQ
+  notify: rabbitmq_restart
 
 - name: Write rabbitmq.config
   ansible.builtin.template:
@@ -36,7 +36,7 @@
     group: root
     mode: "0644"
   when: rabbitmq_conf is not none
-  notify: Restart RabbitMQ
+  notify: rabbitmq_restart
 
 - name: Change the plugins
   when: ((rabbitmq_enable_plugins or []) + (rabbitmq_disable_plugins or [])) | length > 0
@@ -55,7 +55,7 @@
         state: enabled
         broker_state: "{{ rabbitmq_broker_state }}"
       when: (rabbitmq_enable_plugins or []) | length > 0
-      notify: Restart RabbitMQ
+      notify: rabbitmq_restart
 
     - name: Disable plugins
       community.rabbitmq.rabbitmq_plugin:
@@ -63,4 +63,4 @@
         state: disabled
         broker_state: "{{ rabbitmq_broker_state }}"
       when: (rabbitmq_disable_plugins or []) | length > 0
-      notify: Restart RabbitMQ
+      notify: rabbitmq_restart

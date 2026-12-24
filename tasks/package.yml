@@ -19,4 +19,6 @@
     state: present
     update_cache: true
     cache_valid_time: "{{ 0 if rabbitmq_repositories_result is changed else 3600 }}"
-  notify: Restart RabbitMQ
+    policy_rc_d: "{{ 101 if rabbitmq_service_state == 'stopped' else omit }}"
+  when: rabbitmq_packages | length > 0
+  notify: rabbitmq_restart
