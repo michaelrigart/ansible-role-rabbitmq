@@ -213,3 +213,16 @@ The README gets this list:
 - **The opt-in on Ubuntu is proven only once the PR's workflow runs.** On hercules the packages
   install and the 4.4.1 broker reads the role's config, but only with Erlang's flag for emulated
   processors. The combination is the one RabbitMQ documents for Ubuntu 24.04.
+
+## Decisions made without you
+
+1. **A deprecation warning that is not the role's.** ansible 14.2.0 installs the newest
+   `cryptography`. Since version 51 (2 December 2026) that library prints "DSA is deprecated" each
+   time Ansible starts, with any role or none, so done-when 2 cannot hold to the letter.
+   - Options: pin an older `cryptography`, a dependency the mandate does not name; drop the check for
+     warnings; filter this one message.
+   - Taken: the syntax check and the test runs filter this one message and fail on any other output
+     that contains "deprecat". `ansible-lint` resets Python's filters, so its log still shows the
+     line. There the exit code of `--strict` decides, and it fails on deprecated syntax in the role.
+   - To reverse: remove the `PYTHONWARNINGS` lines from `tests/cases.sh` and the workflow, and pin
+     `cryptography` below 51 in `tests/requirements.txt`.
