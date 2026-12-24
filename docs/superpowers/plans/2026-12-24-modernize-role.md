@@ -236,9 +236,13 @@ delete `templates/default-rabbitmq-server.j2`.
 
 - The role's tasks notify the topic `rabbitmq_restart`, not the handler's name, so that a playbook's
   own handlers on that topic still run.
-- With `stopped` the handler reloads systemd's units instead of being skipped. The service task no
-  longer reloads them.
-- `apt` gets `policy_rc_d: 101` with `stopped`, and is skipped for an empty package list.
+- With `stopped` the handler reloads systemd's units instead of being skipped. Case 9 now writes
+  service settings that block a start, and case 10 replaces them and starts the broker in one run.
+- `apt` gets `policy_rc_d: 101` with `stopped`, is skipped for an empty package list, and refreshes
+  its index on every run with extra repositories (decision 2 of the spec). With an opt-in file,
+  `cases.sh` first writes the repositories without installing, as after a failed run.
+- `tests/test.yml` has no `notify_restart`: a handler of its own that listens on `rabbitmq_restart`
+  covers the topic, in case 2. Case 5 also covers an empty package list.
 - The test images drop Docker's `policy-rc.d`, so an installation starts the broker as on a real
   server. Case 11 purges RabbitMQ and installs it again with `stopped`.
 - `tests/lint.sh` holds the syntax check and lint for CI (decision 1 of the spec).

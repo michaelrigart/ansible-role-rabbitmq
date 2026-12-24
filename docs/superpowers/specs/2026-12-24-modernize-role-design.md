@@ -119,8 +119,9 @@ each of these variables, and nothing is what still happens.
 `rabbitmq_service_conf` (default null) is a list of lines for the `[Service]` section, for example
 `LimitNOFILE=100000`. The role writes them to
 `/etc/systemd/system/rabbitmq-server.service.d/ansible.conf`, not to `override.conf`, because
-`systemctl edit` owns that name. A change restarts the broker. The restart handler reloads systemd's
-units first, also when the broker stays stopped, so a change made then counts at the next start.
+`systemctl edit` owns that name. A change restarts the broker. Both the restart handler and the
+service task reload systemd's units first. The handler does so too when the broker stays stopped, so
+a change made then counts at the next start.
 
 ### 4. Configuration
 
@@ -176,8 +177,8 @@ The controller runs inside the target container, so the same commands work on he
 | New plugin on the running broker | its port answers in the same play, before the restart | CI |
 | `stopped`, run twice | the service is inactive; the second run is `changed=0` | CI |
 | Empty package and plugin lists; check mode | `changed=0` | CI |
-| Still `stopped`, new plugin, new open-files limit | inactive, the plugin is enabled, systemd has the limit | CI |
-| `started` again, same settings | the broker has the new plugin and the new limit | CI |
+| Still `stopped`, new plugin, service settings that block a start | inactive, the plugin is enabled, systemd has the settings | CI |
+| `started` again with a new open-files limit | the broker has the new plugin and the new limit | CI |
 | New server, `stopped` | the broker never ran | CI |
 | Any run above | the output holds no `DEPRECATION WARNING` | CI |
 | Opt-in repositories unchanged, fresh index without them | the next run installs 4.4 | opt-in workflow |
