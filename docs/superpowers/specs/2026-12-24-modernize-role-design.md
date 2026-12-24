@@ -91,8 +91,8 @@ distribution: 3.12.1 on Ubuntu 24.04, 4.0.5 on Debian 13, with a matching Erlang
 `rabbitmq_repositories` (default `[]`) is a list of extra apt repositories, each written with
 `ansible.builtin.deb822_repository`. An entry has `name`, `uris`, `suites`, `components` and
 `signed_by`, and optionally `architectures`; these are the module's own option names. The module
-installs `python3-debian` itself (`install_python_debian`). When a repository changed, the package
-task refreshes the apt cache whatever its age; otherwise the one-hour cache time stays.
+installs `python3-debian` itself (`install_python_debian`). With extra repositories, the package task
+refreshes the apt cache on every run (decision 2); without them the one-hour cache time stays.
 
 Two example files show the opt-in for RabbitMQ 4.4, `tests/opt-in-ubuntu.yml` and
 `tests/opt-in-debian.yml`; the README links to them, so the tested text is the documented text. Both
@@ -228,3 +228,12 @@ The README gets this list:
      "deprecat". The exit codes of the tools still count.
    - To reverse: remove the "DSA is deprecated" exception from both scripts, and pin `cryptography`
      below 51 in `tests/requirements.txt` and in the `pip install` line of `tests/Dockerfile`.
+2. **When the package index is refreshed.** The signed design refreshed it whatever its age only in
+   the run that changes a repository. If that refresh fails, a second run within the hour finds the
+   repositories unchanged and the index "fresh". With a plain `rabbitmq-server` it then installs the
+   distribution's version, and no later run corrects that.
+   - Options: keep the design and leave the fault; refresh on every run that has extra repositories.
+   - Taken: refresh on every such run. It costs one `apt update` per run, only with
+     `rabbitmq_repositories`, and such a run needs those servers to answer. The opt-in tests cover
+     the fault.
+   - To reverse: register the repository task again and make `cache_valid_time` depend on its result.
