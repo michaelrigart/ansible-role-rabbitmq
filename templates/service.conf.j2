@@ -1,0 +1,4 @@
+[Service]
+{% for line in rabbitmq_service_conf %}
+{{ line }}
+{% endfor %}

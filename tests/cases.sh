@@ -21,9 +21,11 @@ fail() {
 }
 
 play() {
-  local status=0
+  local status=0 deprecations
   ansible-playbook -i tests/inventory "$@" >"$output" 2>&1 || status=$?
-  if grep -q 'DEPRECATION WARNING' "$output"; then fail 'a deprecation warning'; fi
+  # The exception is Ansible's own use of the cryptography library, not the role.
+  deprecations=$(grep -i 'deprecat' "$output" | grep -v 'DSA is deprecated' || true)
+  [[ -z $deprecations ]] || fail 'a deprecation warning'
   return "$status"
 }
 

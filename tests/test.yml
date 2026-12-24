@@ -14,7 +14,8 @@
     rabbitmq_enable_plugins:
       - rabbitmq_management
   roles:
-    - role: "{{ playbook_dir }}/.."
+    # A path, so that the tests always run the role of this checkout.
+    - role: "{{ playbook_dir }}/.." # noqa: role-name[path]
   tasks:
     - name: Reach a new plugin before the handlers restart the broker
       ansible.builtin.wait_for:
