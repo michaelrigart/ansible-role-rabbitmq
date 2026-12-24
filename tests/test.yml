@@ -1,3 +1,29 @@
-- hosts: all
+---
+- name: Apply the role with every setting
+  hosts: all
+  become: true
+  vars:
+    rabbitmq_env_conf:
+      - NODENAME=rabbit@localhost
+    rabbitmq_conf:
+      - rabbit:
+          - tcp_listeners: [5673]
+          - heartbeat: 45
+    rabbitmq_service_conf:
+      - LimitNOFILE=70000
+    rabbitmq_enable_plugins:
+      - rabbitmq_management
   roles:
-    - { role: ../../ansible-role-rabbitmq, become: true }
+    - role: "{{ playbook_dir }}/.."
+  tasks:
+    - name: Reach a new plugin before the handlers restart the broker
+      ansible.builtin.wait_for:
+        port: "{{ plugin_port }}"
+        timeout: 20
+      when: plugin_port is defined
+
+    - name: Notify the role's handler from a playbook
+      ansible.builtin.debug:
+        msg: Notify rabbitmq_restart
+      changed_when: notify_restart is defined
+      notify: rabbitmq_restart
