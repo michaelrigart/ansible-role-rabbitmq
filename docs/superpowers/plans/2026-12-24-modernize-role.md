@@ -1,6 +1,6 @@
 # RabbitMQ role modernization: implementation plan
 
-**Status:** In progress
+**Status:** Implemented — the pull request from branch `feat/modernize`
 
 > **For agentic workers:** run this with the `plan-run` skill. The tasks are small and each builds
 > on the last, so the line's own session does them. Steps use checkbox (`- [ ]`) syntax.
@@ -60,12 +60,12 @@ Actions.
 - `tests/verify.yml` variables: `expected_ports` (default `[5673, 15672]`), `expected_nofile`
   (default `70000`).
 
-- [ ] **Step 1: `tests/requirements.txt`** with the two pins, and **`tests/Dockerfile`**: `ARG
+- [x] **Step 1: `tests/requirements.txt`** with the two pins, and **`tests/Dockerfile`**: `ARG
   BASE`; installs `ca-certificates python3-venv systemd systemd-sysv`; installs the `ansible==` line
   of `requirements.txt` in `/opt/ansible` and puts its `bin` first on `PATH`; `CMD ["/sbin/init"]`.
-- [ ] **Step 2: `tests/inventory`**: `localhost ansible_connection=local
+- [x] **Step 2: `tests/inventory`**: `localhost ansible_connection=local
   ansible_python_interpreter=/usr/bin/python3`.
-- [ ] **Step 3: `tests/test.yml`**: hosts `all`, `become: true`, role `{{ playbook_dir }}/..`, vars:
+- [x] **Step 3: `tests/test.yml`**: hosts `all`, `become: true`, role `{{ playbook_dir }}/..`, vars:
 
 ```yaml
 rabbitmq_env_conf: [NODENAME=rabbit@localhost]
@@ -79,13 +79,13 @@ rabbitmq_enable_plugins: [rabbitmq_management]
 
   Under `tasks:`: `wait_for` on `plugin_port` with a 20-second timeout, only when it is defined; a
   task that is changed only when `notify_restart` is defined and notifies `rabbitmq_restart`.
-- [ ] **Step 4: `tests/verify.yml`**, asserting on the running broker:
+- [x] **Step 4: `tests/verify.yml`**, asserting on the running broker:
   - `systemctl is-active rabbitmq-server` and `rabbitmq-diagnostics -q check_running` succeed;
   - `rabbitmq-diagnostics -q check_port_listener <port>` succeeds for each of `expected_ports`;
   - `rabbitmqctl -q eval` of `node().` holds `rabbit@localhost`; of
     `application:get_env(rabbit, heartbeat).` holds `{ok,45}`; of `os:cmd("ulimit -n").` holds
     `expected_nofile`.
-- [ ] **Step 5: `tests/cases.sh`** with `set -euo pipefail`. A helper runs `ansible-playbook -i
+- [x] **Step 5: `tests/cases.sh`** with `set -euo pipefail`. A helper runs `ansible-playbook -i
   tests/inventory`, keeps the output, prints it when the case fails, and fails on `DEPRECATION
   WARNING` in it (`ANSIBLE_DEPRECATION_WARNINGS=true` is exported). Cases, in this order:
 
@@ -104,11 +104,11 @@ rabbitmq_enable_plugins: [rabbitmq_management]
 
   With an opt-in file, only 2 and 3 run, with `-e @<file>`, and `rabbitmqctl version` must start
   with `4.4.`.
-- [ ] **Step 6: `tests/integration.sh`** as under Produces. `.gitignore` gains `.ansible/`.
-- [ ] **Step 7: see it fail.** Build the Debian image, start it, run `cases.sh` against the old
+- [x] **Step 6: `tests/integration.sh`** as under Produces. `.gitignore` gains `.ansible/`.
+- [x] **Step 7: see it fail.** Build the Debian image, start it, run `cases.sh` against the old
   role. Expected: case 1 fails, because the role does not parse ("include" was removed) and the
   output names no replacement.
-- [ ] **Step 8: commit** `Test the role for real in a systemd container`.
+- [x] **Step 8: commit** `Test the role for real in a systemd container`.
 
 ### Task 2: The role
 
@@ -118,34 +118,34 @@ rabbitmq_enable_plugins: [rabbitmq_management]
 `tasks/configuration.yml`, `templates/erlang_encode_macro.j2`; create `templates/service.conf.j2`;
 delete `templates/default-rabbitmq-server.j2`.
 
-- [ ] **Step 1: `defaults/main.yml`**: the four removed variables go; `rabbitmq_repositories: []`,
+- [x] **Step 1: `defaults/main.yml`**: the four removed variables go; `rabbitmq_repositories: []`,
   `rabbitmq_service_conf:` (null) and `rabbitmq_service_enabled: true` come in.
-- [ ] **Step 2: `tasks/main.yml`**, in this order:
+- [x] **Step 2: `tasks/main.yml`**, in this order:
   1. an `assert`, tagged `always`, looping over the four removed variables, each with its value
      (`default(none)`) and its replacement; it passes when the value `is none`. Its `fail_msg` is
      `<name> is no longer supported. Use <replacement> instead.`; `rabbitmq_ppa_*` name
      `rabbitmq_repositories`, `rabbitmq_default_conf` names `rabbitmq_service_conf`;
   2. `import_tasks` of `package.yml` and `configuration.yml` with their tags;
   3. `systemd_service` with `state`, `enabled` and `daemon_reload: true`, tagged `service`.
-- [ ] **Step 3: `handlers/main.yml`**: `Restart RabbitMQ`, `listen: rabbitmq_restart`,
+- [x] **Step 3: `handlers/main.yml`**: `Restart RabbitMQ`, `listen: rabbitmq_restart`,
   `systemd_service` with `state: restarted` and `daemon_reload: true`, skipped when
   `rabbitmq_service_state` is `stopped`.
-- [ ] **Step 4: `tasks/package.yml`**: `deb822_repository` over `rabbitmq_repositories`
+- [x] **Step 4: `tasks/package.yml`**: `deb822_repository` over `rabbitmq_repositories`
   (`architectures` with `default(omit)`, `install_python_debian: true`), registered; then one `apt`
   call with the list, `update_cache: true` and `cache_valid_time` 0 when a repository changed, else
   3600. Tasks of the role notify `Restart RabbitMQ` by name; the topic is for playbooks.
-- [ ] **Step 5: `tasks/configuration.yml`**: the drop-in directory and
+- [x] **Step 5: `tasks/configuration.yml`**: the drop-in directory and
   `/etc/systemd/system/rabbitmq-server.service.d/ansible.conf` when `rabbitmq_service_conf` is not
   null; the env and config files as before, with mode `"0644"`; then the plugins, as a block that
   runs when either plugin list is non-empty: `rabbitmq-diagnostics -q check_running` (never changed,
   never failed), then enable and disable, each only when its own list is non-empty, with
   `broker_state` `online` when the return code is 0, else `offline`. Every file and plugin change
   notifies the restart.
-- [ ] **Step 6: templates**: `item.items()` in the macro; `service.conf.j2` is `[Service]` and one
+- [x] **Step 6: templates**: `item.items()` in the macro; `service.conf.j2` is `[Service]` and one
   line per entry.
-- [ ] **Step 7: see it pass**: `cases.sh` on `debian:13` and `ubuntu:24.04`, in parallel. Expected:
+- [x] **Step 7: see it pass**: `cases.sh` on `debian:13` and `ubuntu:24.04`, in parallel. Expected:
   every case passes on both.
-- [ ] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must
+- [x] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must
   fail the named case:
   - case 1: the assert's `fail_msg` removed; `is none` widened to accept `""`;
   - case 2: `iteritems` back; `broker_state` always `online`;
@@ -159,7 +159,7 @@ delete `templates/default-rabbitmq-server.j2`.
   - case 10: the service task's `daemon_reload` removed. This needs the stopped unit to stay loaded
     in systemd. It does while it is enabled, because the active `multi-user.target` wants it. If
     this revert passes, case 10 needs another check.
-- [ ] **Step 9: commit** `Make the role work on current Ansible, Ubuntu 24.04 and Debian 13`.
+- [x] **Step 9: commit** `Make the role work on current Ansible, Ubuntu 24.04 and Debian 13`.
 
 ### Task 3: Metadata, lint and CI
 
@@ -167,19 +167,19 @@ delete `templates/default-rabbitmq-server.j2`.
 
 **Files:** modify `meta/main.yml`; create `.github/workflows/ci.yml`.
 
-- [ ] **Step 1: `meta/main.yml`**: `role_name: rabbitmq`, `namespace: michaelrigart`,
+- [x] **Step 1: `meta/main.yml`**: `role_name: rabbitmq`, `namespace: michaelrigart`,
   `min_ansible_version: "2.21"`, platforms Ubuntu `noble` and Debian `trixie`, `galaxy_tags`
   `rabbitmq`, `messaging`, `amqp`; `categories` goes.
-- [ ] **Step 2: lint and syntax**, with the pinned tools in a temporary `uvx` environment:
+- [x] **Step 2: lint and syntax**, with the pinned tools in a temporary `uvx` environment:
   `ansible-lint --strict` and `ansible-playbook -i tests/inventory --syntax-check tests/test.yml`.
   Expected: 0 failures, 0 warnings, no `DEPRECATION WARNING`. Fix what they report in the role; the
   spec's decision 1 covers a rule that would change a public name.
-- [ ] **Step 3: `ci.yml`**: on `pull_request`; `permissions: contents: read`; shell `bash`. Job
+- [x] **Step 3: `ci.yml`**: on `pull_request`; `permissions: contents: read`; shell `bash`. Job
   `lint` on `ubuntu-24.04`: checkout, Python 3.13, `pip install -r tests/requirements.txt`, the
   syntax check with a failing `grep` for `DEPRECATION WARNING`, `ansible-lint --strict`. Job
   `integration` with `fail-fast: false` over `ubuntu:24.04` and `debian:13`: `tests/integration.sh
   <image>`.
-- [ ] **Step 4: commit** `Run lint, syntax check and the role itself on every pull request`.
+- [x] **Step 4: commit** `Run lint, syntax check and the role itself on every pull request`.
 
 ### Task 4: Opt-in to RabbitMQ 4.4
 
@@ -188,7 +188,7 @@ delete `templates/default-rabbitmq-server.j2`.
 **Files:** create `tests/opt-in-ubuntu.yml`, `tests/opt-in-debian.yml`,
 `.github/workflows/opt-in.yml`.
 
-- [ ] **Step 1: the two variable files.** `rabbitmq_packages: ["rabbitmq-server=4.4.*"]`, and
+- [x] **Step 1: the two variable files.** `rabbitmq_packages: ["rabbitmq-server=4.4.*"]`, and
   `rabbitmq_repositories` entries with `signed_by`
   `https://keys.openpgp.org/vks/v1/by-fingerprint/0A9AF2115F4687BD29803A206B73A36E6026DFCA`,
   `components: main`, both hosts `deb1` and `deb2` in `uris`:
@@ -196,12 +196,12 @@ delete `templates/default-rabbitmq-server.j2`.
     suite `noble` or `trixie`;
   - Ubuntu only, `rabbitmq-erlang`: `https://deb1.rabbitmq.com/rabbitmq-erlang/ubuntu/noble`, suite
     `noble`, `architectures: amd64`.
-- [ ] **Step 2: see it pass on Debian** on hercules: `cases.sh tests/opt-in-debian.yml`. Ubuntu runs
+- [x] **Step 2: see it pass on Debian** on hercules: `cases.sh tests/opt-in-debian.yml`. Ubuntu runs
   only on GitHub (spec, Rejected). Revert check: with the file's repository and version removed, the
   4.4 check must fail.
-- [ ] **Step 3: `opt-in.yml`**: as `ci.yml`'s integration job, with the matching file per image, on
+- [x] **Step 3: `opt-in.yml`**: as `ci.yml`'s integration job, with the matching file per image, on
   `pull_request` with `paths` `tests/opt-in-*.yml`, `tasks/package.yml` and the workflow itself.
-- [ ] **Step 4: commit** `Add tested examples for RabbitMQ 4.4 from the RabbitMQ team`.
+- [x] **Step 4: commit** `Add tested examples for RabbitMQ 4.4 from the RabbitMQ team`.
 - [ ] **Step 5, once the PR is open:** if the workflow fails because `deb1`, `deb2` or
   `keys.openpgp.org` does not answer, rerun it up to three times, 15 minutes apart. If it still
   fails for that reason, the README says the examples are untested and the PR lists it (spec,
@@ -213,15 +213,15 @@ delete `templates/default-rabbitmq-server.j2`.
 
 **Files:** modify `README.md`.
 
-- [ ] **Step 1:** requirements (ansible-core 2.21, `community.rabbitmq`, the two systems); the
+- [x] **Step 1:** requirements (ansible-core 2.21, `community.rabbitmq`, the two systems); the
   variable list with the new and without the removed names; a `rabbitmq_conf` example, taken from
   `tests/test.yml`; the opt-in section with links to the two files and the spec's four notes; the
   upgrade section with the spec's five changes, `rabbitmq_restart` and the versions tested; how to
   run the tests. License and author stay.
-- [ ] **Step 2:** the variables are one table, one row each, starting with the name in backticks.
+- [x] **Step 2:** the variables are one table, one row each, starting with the name in backticks.
   Its names equal the top-level keys: compare `rg -o '^rabbitmq_\w+' defaults/main.yml` with `rg -o
   -r '$1' '^\| `(rabbitmq_\w+)`' README.md`, both sorted.
-- [ ] **Step 3: commit** `Document the new variables, the opt-in and the upgrade`.
+- [x] **Step 3: commit** `Document the new variables, the opt-in and the upgrade`.
 
 ## Finish
 

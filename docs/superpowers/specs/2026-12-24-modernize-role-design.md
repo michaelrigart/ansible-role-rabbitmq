@@ -1,6 +1,6 @@
 # The RabbitMQ role works on current Ansible, Ubuntu 24.04 and Debian 13
 
-**Status:** In progress
+**Status:** Implemented — the pull request from branch `feat/modernize`
 
 **Sign-off:** Michael, 2026-12-24, in the line's own pane: "I follow your recommendations", to the
 spec as presented at `46b4149`, after Codex's spec review `xr-1798127400-79bc148e` approved it in
