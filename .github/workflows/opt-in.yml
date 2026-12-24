@@ -1,0 +1,37 @@
+---
+name: RabbitMQ 4.4
+
+on: # yamllint disable-line rule:truthy
+  pull_request:
+    paths:
+      - tests/opt-in-*.yml
+      - tasks/package.yml
+      - .github/workflows/opt-in.yml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ubuntu:24.04
+            variables: tests/opt-in-ubuntu.yml
+          - image: debian:13
+            variables: tests/opt-in-debian.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tests/integration.sh "$IMAGE" "$VARIABLES"
+        env:
+          IMAGE: ${{ matrix.image }}
+          VARIABLES: ${{ matrix.variables }}
