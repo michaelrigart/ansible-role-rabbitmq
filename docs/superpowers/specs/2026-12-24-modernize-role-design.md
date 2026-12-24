@@ -180,6 +180,7 @@ The controller runs inside the target container, so the same commands work on he
 | `started` again, same settings | the broker has the new plugin and the new limit | CI |
 | New server, `stopped` | the broker never ran | CI |
 | Any run above | the output holds no `DEPRECATION WARNING` | CI |
+| Opt-in repositories unchanged, fresh index without them | the next run installs 4.4 | opt-in workflow |
 | Each opt-in example | `verify.yml` passes and the version is 4.4 | opt-in workflow |
 
 Each case must fail when the change it covers is reverted; I check that once per case.
@@ -230,10 +231,11 @@ The README gets this list:
      below 51 in `tests/requirements.txt` and in the `pip install` line of `tests/Dockerfile`.
 2. **When the package index is refreshed.** The signed design refreshed it whatever its age only in
    the run that changes a repository. If that refresh fails, a second run within the hour finds the
-   repositories unchanged and the index "fresh". With a plain `rabbitmq-server` it then installs the
-   distribution's version, and no later run corrects that.
+   repositories unchanged and the index "fresh". With a plain `rabbitmq-server` it then installs
+   the distribution's version, and no later run corrects that.
    - Options: keep the design and leave the fault; refresh on every run that has extra repositories.
    - Taken: refresh on every such run. It costs one `apt update` per run, only with
-     `rabbitmq_repositories`, and such a run needs those servers to answer. The opt-in tests cover
-     the fault.
+     `rabbitmq_repositories`, and such a run needs those servers to answer.
+   - Test: the opt-in runs first write the repositories without installing a package. The index then
+     looks fresh but lacks them, and the next run, which finds them unchanged, must install 4.4.
    - To reverse: register the repository task again and make `cache_valid_time` depend on its result.
