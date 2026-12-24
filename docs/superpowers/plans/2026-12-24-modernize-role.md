@@ -137,15 +137,16 @@ delete `templates/default-rabbitmq-server.j2`.
 - [ ] **Step 5: `tasks/configuration.yml`**: the drop-in directory and
   `/etc/systemd/system/rabbitmq-server.service.d/ansible.conf` when `rabbitmq_service_conf` is not
   null; the env and config files as before, with mode `"0644"`; then the plugins, as a block that
-  runs when either plugin list is non-empty: `rabbitmq-diagnostics -q check_running` (never changed, never failed), then enable and disable, each only when its own list is
-  non-empty, with `broker_state` `online` when the return code is 0, else `offline`. Every file and
-  plugin change notifies the restart.
+  runs when either plugin list is non-empty: `rabbitmq-diagnostics -q check_running` (never changed,
+  never failed), then enable and disable, each only when its own list is non-empty, with
+  `broker_state` `online` when the return code is 0, else `offline`. Every file and plugin change
+  notifies the restart.
 - [ ] **Step 6: templates**: `item.items()` in the macro; `service.conf.j2` is `[Service]` and one
   line per entry.
 - [ ] **Step 7: see it pass**: `cases.sh` on `debian:13` and `ubuntu:24.04`, in parallel. Expected:
   every case passes on both.
-- [ ] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must fail
-  the named case:
+- [ ] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must
+  fail the named case:
   - case 1: the assert's `fail_msg` removed; `is none` widened to accept `""`;
   - case 2: `iteritems` back; `broker_state` always `online`;
   - case 3: `changed_when: false` removed from the `check_running` task;
