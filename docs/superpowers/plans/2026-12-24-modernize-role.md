@@ -32,8 +32,9 @@ Actions.
 
 ## Review focus
 
-1. `rabbitmq_enable_plugins: []` or `rabbitmq_disable_plugins: []`: does nothing, like null. The old
-   role passed an empty name to the module. (Task 1, cases 5 and 7)
+1. `rabbitmq_enable_plugins: []`: does nothing, like null. The old role passed an empty name to the
+   module, which disables every plugin and then fails. (Task 1, cases 5 and 7.) An empty disable list
+   needs no case: the module does nothing with an empty name there.
 2. `--tags configuration` alone, with a changed service setting: the broker restarts with the new
    setting although the service task did not run. (Task 1, case 4)
 3. `--check` on a configured server: passes and reports no change. (Task 1, case 5)
@@ -90,11 +91,11 @@ rabbitmq_enable_plugins: [rabbitmq_management]
 
 | # | Run | Passes when |
 |---|---|---|
-| 1 | each removed variable set to `x`, and `rabbitmq_ppa_repo` set to `""` | it fails with the exact message of Task 2, step 2, and `rabbitmq-server` is not installed |
+| 1 | each removed variable set to `x`, and `rabbitmq_ppa_repo` set to `""` | it fails, the `msg` of the failed task names the variable and its replacement, and `rabbitmq-server` is not installed |
 | 2 | all settings, the four removed variables null | it succeeds and `verify.yml` passes |
 | 3 | the same again | `changed=0` |
 | 4 | `--tags configuration`, `LimitNOFILE=75000` | `verify.yml` passes with 75000; then a full run back to 70000 |
-| 5 | both plugin lists `[]`; all settings with disable list `[]`; all settings with `--check` | each `changed=0` |
+| 5 | both plugin lists `[]`; all settings with `--check` | each `changed=0` |
 | 6 | plugins management and prometheus, `plugin_port=15692`, `notify_restart=true` | it succeeds |
 | 7 | enable list `[]`, disable list prometheus | `rabbitmq-plugins -q list -E -m` holds exactly `rabbitmq_management` |
 | 8 | plugins management, `rabbitmq_service_state=stopped`, twice | the service is inactive after each; second run `changed=0` |
@@ -144,14 +145,19 @@ delete `templates/default-rabbitmq-server.j2`.
   line per entry.
 - [ ] **Step 7: see it pass**: `cases.sh` on `debian:13` and `ubuntu:24.04`, in parallel. Expected:
   every case passes on both.
-- [ ] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must
-  fail the named case: `iteritems` (2), the assert's `fail_msg` removed (1), `is none` widened to
-  accept `""` (1), `broker_state` always `online` (2), always `offline` (6), the enable task's own
-  condition removed (7), the disable task removed (7), the handler's `listen` removed (6), the
-  handler's `when` removed (9), the handler's `daemon_reload` removed (4), the service task's
-  `daemon_reload` removed (10). For the last one the stopped unit must stay loaded in systemd; it
-  does while it is enabled, because the active `multi-user.target` wants it. If this revert passes,
-  case 10 needs another check.
+- [ ] **Step 8: revert check**, once per mechanism, on a scratch copy of the checkout. Each must fail
+  the named case:
+  - case 1: the assert's `fail_msg` removed; `is none` widened to accept `""`;
+  - case 2: `iteritems` back; `broker_state` always `online`;
+  - case 3: `changed_when: false` removed from the `check_running` task;
+  - case 4: the handler's `daemon_reload` removed;
+  - case 5: `check_mode: false` removed from the `check_running` task;
+  - case 6: `broker_state` always `offline`; the handler's `listen` removed;
+  - case 7: the enable task's own condition removed; the disable task removed;
+  - case 9: the handler's `when` removed;
+  - case 10: the service task's `daemon_reload` removed. This needs the stopped unit to stay loaded in
+    systemd. It does while it is enabled, because the active `multi-user.target` wants it. If this
+    revert passes, case 10 needs another check.
 - [ ] **Step 9: commit** `Make the role work on current Ansible, Ubuntu 24.04 and Debian 13`.
 
 ### Task 3: Metadata, lint and CI
@@ -190,7 +196,8 @@ delete `templates/default-rabbitmq-server.j2`.
   - Ubuntu only, `rabbitmq-erlang`: `https://deb1.rabbitmq.com/rabbitmq-erlang/ubuntu/noble`, suite
     `noble`, `architectures: amd64`.
 - [ ] **Step 2: see it pass on Debian** on hercules: `cases.sh tests/opt-in-debian.yml`. Ubuntu runs
-  only on GitHub (spec, Rejected).
+  only on GitHub (spec, Rejected). Revert check: with the file's repository and version removed, the
+  4.4 check must fail.
 - [ ] **Step 3: `opt-in.yml`**: as `ci.yml`'s integration job, with the matching file per image, on
   `pull_request` with `paths` `tests/opt-in-*.yml`, `tasks/package.yml` and the workflow itself.
 - [ ] **Step 4: commit** `Add tested examples for RabbitMQ 4.4 from the RabbitMQ team`.
@@ -217,8 +224,9 @@ delete `templates/default-rabbitmq-server.j2`.
 
 ## Finish
 
-1. Mark the spec `Implemented` and this plan completed, citing the pull request from branch
-   `feat/modernize`, and commit. That is the final commit.
+1. Set the spec's status to "Implemented — the pull request from branch `feat/modernize`" and mark
+   this plan completed the same way. The branch name is the reference, so no PR number is needed
+   before the PR exists. This is the final commit.
 2. On it: `cases.sh` on both systems, lint and syntax check; the final whole-branch review; Codex's
    pre-merge review. A fix restarts this step.
 3. Push `feat/modernize` by name, open the PR, wait for both workflows on that head.
