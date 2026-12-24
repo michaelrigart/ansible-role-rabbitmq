@@ -1,45 +1,66 @@
 ---
-
-- name: default file
-  template:
-    src: default-rabbitmq-server.j2
-    dest: /etc/default/rabbitmq-server
+- name: Create the directory for the service settings
+  ansible.builtin.file:
+    path: /etc/systemd/system/rabbitmq-server.service.d
+    state: directory
     owner: root
     group: root
-    mode: 0644
-  when: rabbitmq_default_conf != None
+    mode: "0755"
+  when: rabbitmq_service_conf is not none
+
+- name: Write the service settings
+  ansible.builtin.template:
+    src: service.conf.j2
+    dest: /etc/systemd/system/rabbitmq-server.service.d/ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: rabbitmq_service_conf is not none
   notify: rabbitmq_restart
 
-- name: rabbitmq-env.config file
-  template:
+- name: Write rabbitmq-env.conf
+  ansible.builtin.template:
     src: rabbitmq-env.j2
     dest: /etc/rabbitmq/rabbitmq-env.conf
     owner: root
     group: root
-    mode: 0644
-  when: rabbitmq_env_conf != None
+    mode: "0644"
+  when: rabbitmq_env_conf is not none
   notify: rabbitmq_restart
 
-- name: rabbitmq.config file
-  template:
+- name: Write rabbitmq.config
+  ansible.builtin.template:
     src: rabbitmq.j2
     dest: /etc/rabbitmq/rabbitmq.config
     owner: root
     group: root
-    mode: 0644
-  when: rabbitmq_conf != None
+    mode: "0644"
+  when: rabbitmq_conf is not none
   notify: rabbitmq_restart
 
-- name: enable rabbitmq plugins
-  rabbitmq_plugin:
-    names: '{{ rabbitmq_enable_plugins | join(",") }}'
-    state: enabled
-  when: rabbitmq_enable_plugins != None
-  notify: rabbitmq_restart
+- name: Change the plugins
+  when: ((rabbitmq_enable_plugins or []) + (rabbitmq_disable_plugins or [])) | length > 0
+  vars:
+    rabbitmq_broker_state: "{{ 'online' if rabbitmq_running.rc == 0 else 'offline' }}"
+  block:
+    - name: Check whether the broker answers under its configured name
+      ansible.builtin.command: rabbitmq-diagnostics -q check_running
+      register: rabbitmq_running
+      changed_when: false
+      failed_when: false
 
-- name: disable rabbitmq plugins
-  rabbitmq_plugin:
-    names: '{{ rabbitmq_disable_plugins | join(",") }}'
-    state: disabled
-  when: rabbitmq_disable_plugins != None
-  notify: rabbitmq_restart
+    - name: Enable plugins
+      community.rabbitmq.rabbitmq_plugin:
+        names: "{{ rabbitmq_enable_plugins | join(',') }}"
+        state: enabled
+        broker_state: "{{ rabbitmq_broker_state }}"
+      when: (rabbitmq_enable_plugins or []) | length > 0
+      notify: rabbitmq_restart
+
+    - name: Disable plugins
+      community.rabbitmq.rabbitmq_plugin:
+        names: "{{ rabbitmq_disable_plugins | join(',') }}"
+        state: disabled
+        broker_state: "{{ rabbitmq_broker_state }}"
+      when: (rabbitmq_disable_plugins or []) | length > 0
+      notify: rabbitmq_restart

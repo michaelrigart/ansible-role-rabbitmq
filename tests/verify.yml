@@ -1,0 +1,34 @@
+---
+- name: Verify the running broker
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    expected_ports: [5673, 15672]
+    expected_nofile: 70000
+  tasks:
+    - name: Check that the service and the broker run
+      ansible.builtin.command: "{{ item }}"
+      changed_when: false
+      loop:
+        - systemctl is-active rabbitmq-server
+        - rabbitmq-diagnostics -q check_running
+
+    - name: Check that the broker listens on the expected ports
+      ansible.builtin.command: "rabbitmq-diagnostics -q check_port_listener {{ item }}"
+      changed_when: false
+      loop: "{{ expected_ports }}"
+
+    - name: Read the settings from the running broker
+      ansible.builtin.command:
+        argv: [rabbitmqctl, -q, eval, "{{ item.expression }}"]
+      changed_when: false
+      register: setting
+      failed_when: setting.rc != 0 or item.expected not in setting.stdout
+      loop:
+        - expression: node().
+          expected: rabbit@localhost
+        - expression: application:get_env(rabbit, heartbeat).
+          expected: "{ok,45}"
+        - expression: os:cmd("ulimit -n").
+          expected: '"{{ expected_nofile }}\n"'

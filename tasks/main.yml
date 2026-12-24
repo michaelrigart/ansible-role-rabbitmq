@@ -1,14 +1,38 @@
 ---
+- name: Refuse removed variables
+  ansible.builtin.assert:
+    that: item.value is none
+    fail_msg: "{{ item.name }} is no longer supported. Use {{ item.replacement }} instead."
+    quiet: true
+  loop:
+    - name: rabbitmq_ppa_repo
+      value: "{{ rabbitmq_ppa_repo | default(none) }}"
+      replacement: rabbitmq_repositories
+    - name: rabbitmq_ppa_key
+      value: "{{ rabbitmq_ppa_key | default(none) }}"
+      replacement: rabbitmq_repositories
+    - name: rabbitmq_ppa_key_id
+      value: "{{ rabbitmq_ppa_key_id | default(none) }}"
+      replacement: rabbitmq_repositories
+    - name: rabbitmq_default_conf
+      value: "{{ rabbitmq_default_conf | default(none) }}"
+      replacement: rabbitmq_service_conf
+  loop_control:
+    label: "{{ item.name }}"
+  tags: always
 
-- include: package.yml
+- name: Install RabbitMQ
+  ansible.builtin.import_tasks: package.yml
   tags: package
 
-- include: configuration.yml
+- name: Configure RabbitMQ
+  ansible.builtin.import_tasks: configuration.yml
   tags: configuration
 
-- name: start/stop rabbitmq service
-  service:
+- name: Start or stop the RabbitMQ service
+  ansible.builtin.systemd_service:
     name: rabbitmq-server
-    state: '{{ rabbitmq_service_state }}'
-    enabled: '{{ rabbitmq_service_enabled }}'
+    state: "{{ rabbitmq_service_state }}"
+    enabled: "{{ rabbitmq_service_enabled }}"
+    daemon_reload: true
   tags: service

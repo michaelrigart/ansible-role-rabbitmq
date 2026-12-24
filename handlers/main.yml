@@ -1,6 +1,7 @@
 ---
-
-- name: rabbitmq_restart
-  service:
+- name: Restart RabbitMQ
+  ansible.builtin.systemd_service:
     name: rabbitmq-server
-    state: restarted
+    state: "{{ omit if rabbitmq_service_state == 'stopped' else 'restarted' }}"
+    daemon_reload: true
+  listen: rabbitmq_restart
