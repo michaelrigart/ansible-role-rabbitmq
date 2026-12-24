@@ -5,12 +5,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export ANSIBLE_DEPRECATION_WARNINGS=true ANSIBLE_NOCOLOR=true
 
-# Booting clears /tmp. systemctl can only wait for the boot once systemd answers.
-for _ in {1..60}; do
-  state=$(systemctl is-system-running --wait 2>/dev/null || true)
-  if [[ $state == running || $state == degraded ]]; then break; fi
+# Booting clears /tmp, so the cases must not start before it is done.
+booted() { [[ $(systemctl is-system-running 2>/dev/null) =~ ^(running|degraded)$ ]]; }
+for _ in {1..120}; do
+  if booted; then break; fi
   sleep 1
 done
+if ! booted; then
+  echo "systemd has not booted: $(systemctl is-system-running 2>&1)" >&2
+  exit 1
+fi
 
 opt_in=${1:-}
 output=$(mktemp)
