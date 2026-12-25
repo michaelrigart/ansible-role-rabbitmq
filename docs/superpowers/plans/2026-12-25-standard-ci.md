@@ -30,7 +30,8 @@ this plan lives here and not in aliases.
 - Pins, exactly: `ansible-core==2.21.7`, `ansible-lint==26.11.1`, `cryptography==50.0.2`,
   `ansible==14.7.0`. No other dependency.
 - `tasks`, `handlers`, `templates` and `defaults` do not change. Nothing here pushes a tag.
-- One test container at a time; containers and images have `rabbitmq` in their name.
+- The role tests run in GitHub's CI on the pull request, not on hercules. Checks without a container
+  (`tests/lint.sh`, shell syntax, YAML, metadata) run locally.
 
 ## Task 1: The tests
 
@@ -50,14 +51,10 @@ this plan lives here and not in aliases.
   `usage: tests/run.sh <image> [opt-in file]` and exits 1.
 - [ ] **Step 4:** The `Dockerfile` installs `ansible` with `tests/requirements.txt` as pip's constraints,
   so that `ansible-core` and `cryptography` have the pinned versions in the container too.
-- [ ] **Step 5:** If no run prints `DSA is deprecated` any more, remove the exception for it from
-  `cases.sh`, so that every deprecation warning fails again.
-- [ ] **Step 6:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` pass all 11 cases, and
-  `tests/run.sh debian:13 tests/vars/opt-in-debian.yml` its 3. The Ubuntu opt-in needs an Intel machine:
-  the pull request's own run proves it.
-- [ ] **Step 7:** With the expected heartbeat in `tests/verify.yml` changed to 46, `tests/run.sh debian:13`
-  exits non-zero at case 2. Restore it.
-- [ ] **Step 8:** Commit.
+- [ ] **Step 5:** Remove the exception for `DSA is deprecated` from `cases.sh`, so that every deprecation
+  warning fails again. With the new pins Debian 13 does not print it: a trial passed all 11 cases
+  without the exception.
+- [ ] **Step 6:** `bash -n` accepts the three scripts, and the YAML files parse. Commit.
 
 ## Task 2: The workflow and the README
 
@@ -78,8 +75,12 @@ this plan lives here and not in aliases.
 
 - [ ] **Step 1:** Right before the pre-merge review, compare the shared files with aliases again.
 - [ ] **Step 2:** Open the pull request with the table below. `lint`, both `role` jobs, `ci` and both jobs
-  of `RabbitMQ 4.4` are green; `publish` is skipped.
-- [ ] **Step 3:** It is on hold until aliases `v1.0.0` is published and the shared files still match. If
+  of `RabbitMQ 4.4` are green; `publish` is skipped. The logs show 11 cases per `role` job and 3 per
+  `RabbitMQ 4.4` job.
+- [ ] **Step 3:** Push one commit that expects heartbeat 46 in `tests/verify.yml`. Both `role` jobs fail at
+  case 2 and `ci` turns red. Then put the branch back on the reviewed head with `--force-with-lease`, and
+  wait for green.
+- [ ] **Step 4:** It is on hold until aliases `v1.0.0` is published and the shared files still match. If
   that publish fails because of the workflow, the spec's decision 2 makes it `v1.0.1`, and a green
   publish of that tag ends the hold too.
 
