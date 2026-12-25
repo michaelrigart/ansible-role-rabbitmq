@@ -39,7 +39,7 @@ Example Playbook
 ```yaml
 - hosts: servers
   roles:
-    - role: MichaelRigart.rabbitmq
+    - role: michaelrigart.rabbitmq
       become: true
       vars:
         rabbitmq_env_conf:
