@@ -1,0 +1,93 @@
+# Standard CI for the rabbitmq role
+
+**Status:** In progress
+
+> **For agentic workers:** the line's own session does these tasks in order; they are small and build
+> on each other. Steps use checkboxes for tracking.
+
+**Goal:** the rabbitmq role runs the standard CI and is ready to publish from a version tag. Nothing it
+checks today is lost, and the workflow for RabbitMQ 4.4 stays.
+
+**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/feat/standard-ci/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
+in `michaelrigart/ansible-role-aliases`, signed in commit `609a894b6ab9e0be755699931f11b58093425dab`;
+this is the rabbitmq part of step 4. Michael asked on 2026-12-25 to run all role lines in parallel, so
+this plan lives here and not in aliases.
+
+## Special here
+
+- `tests/run.sh` takes an optional second argument, the variables file of an opt-in. `ci.yml` never
+  passes it; `opt-in.yml` does.
+- The two opt-in files hold variables and are no playbooks, so they move to `tests/vars/`. The README
+  links to them and the path filter of `opt-in.yml` names them; both follow.
+- The tests need the collection `community.rabbitmq`, so `tests/requirements.txt` keeps `ansible`.
+- Ansible runs inside a systemd container, built from `tests/Dockerfile`. It takes its versions from
+  `tests/requirements.txt`.
+- `meta/main.yml` already has `namespace: michaelrigart`.
+
+## Global constraints
+
+- `.github/workflows/ci.yml`, `tests/lint.sh` and `.ansible-lint` equal those of aliases byte for byte.
+- Pins, exactly: `ansible-core==2.21.7`, `ansible-lint==26.11.1`, `cryptography==50.0.2`,
+  `ansible==14.7.0`. No other dependency.
+- `tasks`, `handlers`, `templates` and `defaults` do not change. Nothing here pushes a tag.
+- One test container at a time; containers and images have `rabbitmq` in their name.
+
+## Task 1: The tests
+
+**Depends on:** nothing
+
+**Files:** copy `tests/lint.sh`, `.ansible-lint`; modify `tests/requirements.txt`, `tests/Dockerfile`,
+`tests/cases.sh`, `.github/workflows/opt-in.yml`, `README.md`; rename `tests/integration.sh` to
+`tests/run.sh` and `tests/opt-in-{debian,ubuntu}.yml` to `tests/vars/`
+
+- [ ] **Step 1:** Copy the two shared files and set the four pins. `tests/lint.sh` now fails on
+  `tests/opt-in-debian.yml`, which is no playbook.
+- [ ] **Step 2:** Move the opt-in files. `tests/lint.sh` passes with
+  `Profile 'production' was required, and it passed`. The path filter and matrix of `opt-in.yml` and the
+  README's links name the new paths.
+- [ ] **Step 3:** Rename `integration.sh` to `run.sh`, in `opt-in.yml`, the README and the comment in
+  `cases.sh` too. Without an image, or with more than two arguments, it prints
+  `usage: tests/run.sh <image> [opt-in file]` and exits 1.
+- [ ] **Step 4:** The `Dockerfile` installs `ansible` with `tests/requirements.txt` as pip's constraints,
+  so that `ansible-core` and `cryptography` have the pinned versions in the container too.
+- [ ] **Step 5:** If no run prints `DSA is deprecated` any more, remove the exception for it from
+  `cases.sh`, so that every deprecation warning fails again.
+- [ ] **Step 6:** `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` pass all 11 cases, and
+  `tests/run.sh debian:13 tests/vars/opt-in-debian.yml` its 3. The Ubuntu opt-in needs an Intel machine:
+  the pull request's own run proves it.
+- [ ] **Step 7:** With the expected heartbeat in `tests/verify.yml` changed to 46, `tests/run.sh debian:13`
+  exits non-zero at case 2. Restore it.
+- [ ] **Step 8:** Commit.
+
+## Task 2: The workflow and the README
+
+**Depends on:** Task 1
+
+**Files:** copy `.github/workflows/ci.yml`; modify `README.md`
+
+- [ ] **Step 1:** Copy the workflow. `git hash-object` gives the same id as in aliases for all three
+  shared files.
+- [ ] **Step 2:** The README's example uses `michaelrigart.rabbitmq`. `MichaelRigart.` appears nowhere in
+  `README.md`, `meta` or `tests`.
+- [ ] **Step 3:** Galaxy's importer 0.4.45, in scratch, accepts the role as `michaelrigart.rabbitmq`.
+- [ ] **Step 4:** `tests/lint.sh` passes. Commit.
+
+## Task 3: On GitHub
+
+**Depends on:** Tasks 1 and 2, the final review and Codex's approval
+
+- [ ] **Step 1:** Right before the pre-merge review, compare the shared files with aliases again.
+- [ ] **Step 2:** Open the pull request with the table below. `lint`, both `role` jobs, `ci` and both jobs
+  of `RabbitMQ 4.4` are green; `publish` is skipped.
+- [ ] **Step 3:** It is on hold until aliases `v1.0.0` is published and the shared files still match.
+
+## Old and new
+
+| Today | Where it runs now |
+|---|---|
+| Syntax check of `tests/test.yml` | `tests/lint.sh`, also for `tests/verify.yml` |
+| `ansible-lint --strict`, all default rules | the same rules, as profile `production` with `strict` |
+| No deprecation warning in either | the same |
+| `tests/integration.sh` on `ubuntu:24.04` and `debian:13`: 11 cases | `tests/run.sh`, the same cases |
+| `RabbitMQ 4.4` with the opt-in files on both systems: 3 cases, on its path filter | the same workflow with `tests/run.sh`; the filter follows the moved files |
+| Both on pull requests | the same; `ci.yml` also on pushes to `main` and on version tags |
