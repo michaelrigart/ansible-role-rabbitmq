@@ -7,6 +7,6 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/* /usr/sbin/policy-rc.d
 COPY requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/ansible \
-  && /opt/ansible/bin/pip install --no-cache-dir "$(grep '^ansible==' /tmp/requirements.txt)"
+  && /opt/ansible/bin/pip install --no-cache-dir -c /tmp/requirements.txt ansible
 ENV PATH=/opt/ansible/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 CMD ["/sbin/init"]

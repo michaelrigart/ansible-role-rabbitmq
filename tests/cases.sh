@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The test cases. They run inside the container that integration.sh starts.
+# The test cases. They run inside the container that run.sh starts.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -34,8 +34,7 @@ fail() {
 play() {
   local status=0 deprecations
   ansible-playbook -i tests/inventory "$@" >"$output" 2>&1 || status=$?
-  # The exception is Ansible's own use of the cryptography library, not the role.
-  deprecations=$(grep -i 'deprecat' "$output" | grep -v 'DSA is deprecated' || true)
+  deprecations=$(grep -i 'deprecat' "$output" || true)
   [[ -z $deprecations ]] || fail 'a deprecation warning'
   return "$status"
 }

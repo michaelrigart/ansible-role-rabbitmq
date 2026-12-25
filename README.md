@@ -64,8 +64,8 @@ By default the role installs the distribution's RabbitMQ: 3.12 on Ubuntu 24.04 a
 13. The RabbitMQ team no longer supports these series, so fixes come from Ubuntu and Debian.
 
 To install RabbitMQ 4.4 from the RabbitMQ team instead, use the variables in
-[tests/opt-in-ubuntu.yml](tests/opt-in-ubuntu.yml) or
-[tests/opt-in-debian.yml](tests/opt-in-debian.yml).
+[tests/vars/opt-in-ubuntu.yml](tests/vars/opt-in-ubuntu.yml) or
+[tests/vars/opt-in-debian.yml](tests/vars/opt-in-debian.yml).
 
 - Choose before you install. Moving a server from 3.12 to 4.4 later goes through 3.13 and 4.2.
 - The Ubuntu example needs an Intel or AMD server: the Erlang repository has no ARM packages.
@@ -92,7 +92,7 @@ Tests
 
 - `tests/lint.sh` runs the syntax check and `ansible-lint`. It needs Bash 4 or later and
   `pip install -r tests/requirements.txt`.
-- `tests/integration.sh debian:13` runs the role in a privileged Docker container and checks the
+- `tests/run.sh debian:13` runs the role in a privileged Docker container and checks the
   broker; `ubuntu:24.04` works too. The tested versions are RabbitMQ 3.12.1, 4.0.5 and 4.4.1.
 
 License
