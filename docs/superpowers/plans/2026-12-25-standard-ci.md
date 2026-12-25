@@ -79,7 +79,9 @@ this plan lives here and not in aliases.
 - [ ] **Step 1:** Right before the pre-merge review, compare the shared files with aliases again.
 - [ ] **Step 2:** Open the pull request with the table below. `lint`, both `role` jobs, `ci` and both jobs
   of `RabbitMQ 4.4` are green; `publish` is skipped.
-- [ ] **Step 3:** It is on hold until aliases `v1.0.0` is published and the shared files still match.
+- [ ] **Step 3:** It is on hold until aliases `v1.0.0` is published and the shared files still match. If
+  that publish fails because of the workflow, the spec's decision 2 makes it `v1.0.1`, and a green
+  publish of that tag ends the hold too.
 
 ## Old and new
 
@@ -87,7 +89,8 @@ this plan lives here and not in aliases.
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, also for `tests/verify.yml` |
 | `ansible-lint --strict`, all default rules | the same rules, as profile `production` with `strict` |
-| No deprecation warning in either | the same |
+| No line with `deprecat` in the output of either, but for one exception | narrower, as the spec's shared file has it: `[DEPRECATION WARNING]`, `[DEPRECATED]` and Python's `…DeprecationWarning` fail; a line that only has the word passes |
+| No line with `deprecat` in any run of the role, but for one exception | the same, without the exception (Task 1, step 5) |
 | `tests/integration.sh` on `ubuntu:24.04` and `debian:13`: 11 cases | `tests/run.sh`, the same cases |
 | `RabbitMQ 4.4` with the opt-in files on both systems: 3 cases, on its path filter | the same workflow with `tests/run.sh`; the filter follows the moved files |
 | Both on pull requests | the same; `ci.yml` also on pushes to `main` and on version tags |
