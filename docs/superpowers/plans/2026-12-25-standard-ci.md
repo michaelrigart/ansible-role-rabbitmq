@@ -89,8 +89,17 @@ this plan lives here and not in aliases.
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, also for `tests/verify.yml` |
 | `ansible-lint --strict`, all default rules | the same rules, as profile `production` with `strict` |
-| No line with `deprecat` in the output of either, but for one exception | narrower, as the spec's shared file has it: `[DEPRECATION WARNING]`, `[DEPRECATED]` and Python's `…DeprecationWarning` fail; a line that only has the word passes |
+| No line with `deprecat` in the output of either, but for one exception | Ansible's and Python's deprecation warnings still fail `tests/lint.sh`; for the rest, see the decision below |
 | No line with `deprecat` in any run of the role, but for one exception | the same, without the exception (Task 1, step 5) |
 | `tests/integration.sh` on `ubuntu:24.04` and `debian:13`: 11 cases | `tests/run.sh`, the same cases |
 | `RabbitMQ 4.4` with the opt-in files on both systems: 3 cases, on its path filter | the same workflow with `tests/run.sh`; the filter follows the moved files |
 | Both on pull requests | the same; `ci.yml` also on pushes to `main` and on version tags |
+
+## Decision made without Michael
+
+The shared `tests/lint.sh` fails on `[DEPRECATION WARNING]`, `[DEPRECATED]` and Python's
+`…DeprecationWarning`. Today's script fails on any line with `deprecat`. The spec asks for the same file
+in every role and for no lost check, and here it cannot have both. The shared file wins, because the loss
+is small: `tests/cases.sh` plays both playbooks and still fails on any line with `deprecat`, so only a
+line that `ansible-lint` itself prints while it passes, with the word but not in one of the three forms,
+goes unnoticed. To reverse it, widen the pattern in aliases and copy the file to all roles.
