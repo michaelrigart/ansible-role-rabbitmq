@@ -1,6 +1,6 @@
 # Standard CI for the rabbitmq role
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 3 runs on that pull request
 
 > **For agentic workers:** the line's own session does these tasks in order; they are small and build
 > on each other. Steps use checkboxes for tracking.
@@ -8,7 +8,7 @@
 **Goal:** the rabbitmq role runs the standard CI and is ready to publish from a version tag. Nothing it
 checks today is lost, and the workflow for RabbitMQ 4.4 stays.
 
-**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/feat/standard-ci/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
+**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/main/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
 in `michaelrigart/ansible-role-aliases`, signed in commit `609a894b6ab9e0be755699931f11b58093425dab`;
 this is the rabbitmq part of step 4. Michael asked on 2026-12-25 to run all role lines in parallel, so
 this plan lives here and not in aliases.
@@ -41,20 +41,20 @@ this plan lives here and not in aliases.
 `tests/cases.sh`, `.github/workflows/opt-in.yml`, `README.md`; rename `tests/integration.sh` to
 `tests/run.sh` and `tests/opt-in-{debian,ubuntu}.yml` to `tests/vars/`
 
-- [ ] **Step 1:** Copy the two shared files and set the four pins. `tests/lint.sh` now fails on
+- [x] **Step 1:** Copy the two shared files and set the four pins. `tests/lint.sh` now fails on
   `tests/opt-in-debian.yml`, which is no playbook.
-- [ ] **Step 2:** Move the opt-in files. `tests/lint.sh` passes with
+- [x] **Step 2:** Move the opt-in files. `tests/lint.sh` passes with
   `Profile 'production' was required, and it passed`. The path filter and matrix of `opt-in.yml` and the
   README's links name the new paths.
-- [ ] **Step 3:** Rename `integration.sh` to `run.sh`, in `opt-in.yml`, the README and the comment in
+- [x] **Step 3:** Rename `integration.sh` to `run.sh`, in `opt-in.yml`, the README and the comment in
   `cases.sh` too. Without an image, or with more than two arguments, it prints
   `usage: tests/run.sh <image> [opt-in file]` and exits 1.
-- [ ] **Step 4:** The `Dockerfile` installs `ansible` with `tests/requirements.txt` as pip's constraints,
+- [x] **Step 4:** The `Dockerfile` installs `ansible` with `tests/requirements.txt` as pip's constraints,
   so that `ansible-core` and `cryptography` have the pinned versions in the container too.
-- [ ] **Step 5:** Remove the exception for `DSA is deprecated` from `cases.sh`, so that every deprecation
+- [x] **Step 5:** Remove the exception for `DSA is deprecated` from `cases.sh`, so that every deprecation
   warning fails again. With the new pins Debian 13 does not print it: a trial passed all 11 cases
   without the exception.
-- [ ] **Step 6:** `bash -n` accepts the three scripts, and the YAML files parse. Commit.
+- [x] **Step 6:** `bash -n` accepts the three scripts, and the YAML files parse. Commit.
 
 ## Task 2: The workflow and the README
 
@@ -62,12 +62,12 @@ this plan lives here and not in aliases.
 
 **Files:** copy `.github/workflows/ci.yml`; modify `README.md`
 
-- [ ] **Step 1:** Copy the workflow. `git hash-object` gives the same id as in aliases for all three
+- [x] **Step 1:** Copy the workflow. `git hash-object` gives the same id as in aliases for all three
   shared files.
-- [ ] **Step 2:** The README's example uses `michaelrigart.rabbitmq`. `MichaelRigart.` appears nowhere in
+- [x] **Step 2:** The README's example uses `michaelrigart.rabbitmq`. `MichaelRigart.` appears nowhere in
   `README.md`, `meta` or `tests`.
-- [ ] **Step 3:** Galaxy's importer 0.4.45, in scratch, accepts the role as `michaelrigart.rabbitmq`.
-- [ ] **Step 4:** `tests/lint.sh` passes. Commit.
+- [x] **Step 3:** Galaxy's importer 0.4.45, in scratch, accepts the role as `michaelrigart.rabbitmq`.
+- [x] **Step 4:** `tests/lint.sh` passes. Commit.
 
 ## Task 3: On GitHub
 
