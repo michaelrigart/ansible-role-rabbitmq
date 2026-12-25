@@ -22,6 +22,9 @@ this plan lives here and not in aliases.
 - The tests need the collection `community.rabbitmq`, so `tests/requirements.txt` keeps `ansible`.
 - Ansible runs inside a systemd container, built from `tests/Dockerfile`. It takes its versions from
   `tests/requirements.txt`.
+- The profile in the shared `.ansible-lint` switches off default rules that ran here. By
+  [decision 2 of the spec's "Decisions made without you"](https://github.com/michaelrigart/ansible-role-aliases/blob/d231b8c5c2cf5eb5d8bee4ee9a81eef409972185/docs/superpowers/specs/2026-12-25-standard-ci-design.md#decisions-made-without-you)
+  `tests/run.sh` therefore also runs the old lint command, for `debian:13`.
 - `meta/main.yml` already has `namespace: michaelrigart`.
 
 ## Global constraints
@@ -55,6 +58,12 @@ this plan lives here and not in aliases.
   warning fails again. With the new pins Debian 13 does not print it: a trial passed all 11 cases
   without the exception.
 - [x] **Step 6:** `bash -n` accepts the three scripts, and the YAML files parse. Commit.
+- [x] **Step 7:** For `debian:13` without an opt-in file, `run.sh` first runs
+  `ansible-lint --strict --offline --config-file /dev/null` with `ANSIBLE_DEPRECATION_WARNINGS=true`. A
+  finding fails it, and so does a match of the pattern of `tests/lint.sh`, except on a line with
+  `DSA is deprecated`. `opt-in.yml` installs no linter, so its runs skip this. Checked with a stand-in for
+  `docker`: with `broker_stat` for `broker_state` in `tasks`, `tests/lint.sh` passes and `run.sh debian:13`
+  fails; a deprecation warning from the linter fails it too; `ubuntu:24.04` and the opt-in run without it.
 
 ## Task 2: The workflow and the README
 
@@ -80,37 +89,27 @@ this plan lives here and not in aliases.
 - [ ] **Step 3:** Push one commit that expects heartbeat 46 in `tests/verify.yml`. Both `role` jobs fail at
   case 2 and `ci` turns red. Then put the branch back on the reviewed head with `--force-with-lease`, and
   wait for green.
-- [ ] **Step 4:** It is on hold until aliases `v1.0.0` is published and the shared files still match. If
-  that publish fails because of the workflow, the spec's decision 2 makes it `v1.0.1`, and a green
-  publish of that tag ends the hold too.
+- [x] **Step 4:** The pull request waits until aliases `v1.0.0` is published and the shared files still
+  match. Both held before it opened: the publish job was green on 2026-12-25 and the three files equal
+  those of the tag, so it never needed a hold.
 
 ## Old and new
 
 | Today | Where it runs now |
 |---|---|
 | Syntax check of `tests/test.yml` | `tests/lint.sh`, also for `tests/verify.yml` |
-| `ansible-lint --strict`, all default rules | profile `production` with `strict`: the same rules but four, see decision 2 below |
-| No line with `deprecat` in the output of either, but for one exception | Ansible's and Python's deprecation warnings still fail `tests/lint.sh`; for the rest, see decision 1 below |
+| `ansible-lint --strict`, all default rules | profile `production` with `strict` in `tests/lint.sh`, and the old command with all default rules in `tests/run.sh debian:13` |
+| No line with `deprecat` in the output of either, but for one exception | Ansible's and Python's deprecation warnings still fail `tests/lint.sh`; for the rest, see below |
 | No line with `deprecat` in any run of the role, but for one exception | the same, without the exception (Task 1, step 5) |
 | `tests/integration.sh` on `ubuntu:24.04` and `debian:13`: 11 cases | `tests/run.sh`, the same cases |
 | `RabbitMQ 4.4` with the opt-in files on both systems: 3 cases, on its path filter | the same workflow with `tests/run.sh`; the filter follows the moved files |
 | Both on pull requests | the same; `ci.yml` also on pushes to `main` and on version tags |
 
-## Decisions made without Michael
+## What the shared lint pattern leaves out
 
-The spec asks for the same files in every role and for no lost check. In two places it cannot have both.
-The shared files win, because the loss is small.
-
-**1. Lines that only mention a deprecation.** The shared `tests/lint.sh` fails on `[DEPRECATION
-WARNING]`, `[DEPRECATED]` and Python's `…DeprecationWarning`. Today's script fails on any line with
-`deprecat`. What goes unnoticed is a line with the word but not in one of the three forms, printed by
-a syntax check or an `ansible-lint` that passes. When the playbooks print such a line as they run,
-`tests/cases.sh` still fails on it. To reverse it, widen the pattern in aliases and copy the file to
-all roles.
-
-**2. Four lint rules.** The profile `production` leaves out `args`, `complexity`, `event-query` and
-`run-once`, which run today. `args` is the one that matters: it finds a wrong option of a module. Such a
-mistake now passes `tests/lint.sh`. The test cases still run every task of the role, the repository task
-only in the workflow `RabbitMQ 4.4`, so the mistake fails there instead. To reverse it, add
-`enable_list: [args, complexity, event-query, run-once]` to `.ansible-lint` in aliases and copy the file
-to all roles.
+The shared `tests/lint.sh` fails on `[DEPRECATION WARNING]`, `[DEPRECATED]` and Python's
+`…DeprecationWarning`. Today's script fails on any line with `deprecat`. What goes unnoticed is a line
+with the word but not in one of the three forms, printed by a syntax check or an `ansible-lint` that
+passes. When the playbooks print such a line as they run, `tests/cases.sh` still fails on it. Decision 2 linked above
+counts this as no loss. To reverse it, widen the pattern in aliases and copy the
+file to all roles.

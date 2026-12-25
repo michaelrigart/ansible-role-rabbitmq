@@ -90,10 +90,12 @@ Upgrading from the previous version of the role
 Tests
 -----
 
-- `tests/lint.sh` runs the syntax check and `ansible-lint`. It needs
-  `pip install -r tests/requirements.txt`.
-- `tests/run.sh debian:13` runs the role in a privileged Docker container and checks the
-  broker; `ubuntu:24.04` works too. The tested versions are RabbitMQ 3.12.1, 4.0.5 and 4.4.1.
+Both scripts need `pip install -r tests/requirements.txt`.
+
+- `tests/lint.sh` runs the syntax check and `ansible-lint`.
+- `tests/run.sh debian:13` runs the role in a privileged Docker container and checks the broker;
+  `ubuntu:24.04` works too. The tested versions are RabbitMQ 3.12.1, 4.0.5 and 4.4.1. For
+  `debian:13` it first runs `ansible-lint` once more, with all its default rules.
 
 License
 -------
