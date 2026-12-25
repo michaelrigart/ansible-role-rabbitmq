@@ -100,6 +100,7 @@ this plan lives here and not in aliases.
 The shared `tests/lint.sh` fails on `[DEPRECATION WARNING]`, `[DEPRECATED]` and Python's
 `…DeprecationWarning`. Today's script fails on any line with `deprecat`. The spec asks for the same file
 in every role and for no lost check, and here it cannot have both. The shared file wins, because the loss
-is small: `tests/cases.sh` plays both playbooks and still fails on any line with `deprecat`, so only a
-line that `ansible-lint` itself prints while it passes, with the word but not in one of the three forms,
-goes unnoticed. To reverse it, widen the pattern in aliases and copy the file to all roles.
+is small. What goes unnoticed is a line with the word but not in one of the three forms, printed by a
+syntax check or an `ansible-lint` that passes. When the playbooks print such a line as they run,
+`tests/cases.sh` still fails on it. To reverse it, widen the pattern in aliases and copy the file to all
+roles.
